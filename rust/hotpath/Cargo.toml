@@ -1,0 +1,18 @@
+[package]
+name = "jarvis-hotpath"
+version = "0.0.0"
+edition = "2021"
+description = """
+BM25 scoring hot path (Master Prompt §0.8, §13 Phase 10), promoted out of
+placeholder status once profiling `BM25Index.search()` at realistic RAG
+scale proved it CPU-bound in Python even after the postings/cached-term-
+count rewrite. See src/lib.rs for the full profiling note. Nothing else
+goes in this crate without its own profiling result.
+"""
+
+[lib]
+name = "jarvis_hotpath"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pyo3 = { version = "0.22", features = ["extension-module"] }

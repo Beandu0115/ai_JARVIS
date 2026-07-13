@@ -1,0 +1,15 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+*.egg-info
+rust/target
+GETTING_STARTED.md
+README.md
+MASTER_PROMPT.md
+JARVIS-AI-OS_Master_Prompt.md

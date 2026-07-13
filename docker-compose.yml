@@ -1,0 +1,74 @@
+# JARVIS-AI-OS - one-command install (Master Prompt §17, Phase 17)
+#
+# `docker compose up` builds and starts the single service described in
+# `Dockerfile`. Per §3.1 this is packaging, not a distributed-system
+# rewrite: one container, one process, a named volume for the data
+# directory that already existed at `~/.jarvis` outside a container.
+#
+# Secrets are environment variables only, sourced from a local `.env`
+# file (see `.env.example`) that is never baked into the image or
+# committed to git - the same "env vars always win, nothing secret in a
+# committed file" rule `config/secrets.py` (§22.5) already enforces for a
+# bare-metal install, unchanged here.
+services:
+  jarvis:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: jarvis-ai-os:latest
+    container_name: jarvis-ai-os
+    restart: unless-stopped
+    ports:
+      - "${JARVIS_HOST_PORT:-8080}:8080"
+    environment:
+      # Provider API keys / OAuth tokens - all optional. Missing ones are
+      # a supported degraded mode (§4.2's hybrid local-fallback design),
+      # never a required value for the container to start.
+      - JARVIS_MODEL_API_KEY=${JARVIS_MODEL_API_KEY:-}
+      - JARVIS_SEARCH_API_KEY=${JARVIS_SEARCH_API_KEY:-}
+      - JARVIS_SEARCH_LOCAL_URL=${JARVIS_SEARCH_LOCAL_URL:-http://searxng:8888}
+      - JARVIS_CALENDAR_OAUTH_TOKEN=${JARVIS_CALENDAR_OAUTH_TOKEN:-}
+      - JARVIS_DASHBOARD_AUTH_TOKEN=${JARVIS_DASHBOARD_AUTH_TOKEN:-}
+      # Non-secret config overrides (§12.3 precedence) - safe to set here.
+      - JARVIS_APP_ENV=${JARVIS_APP_ENV:-production}
+      - JARVIS_LOGGING_LEVEL=${JARVIS_LOGGING_LEVEL:-INFO}
+      - JARVIS_LOGGING_JSON=${JARVIS_LOGGING_JSON:-true}
+    volumes:
+      - jarvis-data:/data
+    healthcheck:
+      test: ["CMD", "jarvis", "healthcheck", "--data-dir", "/data"]
+      interval: 30s
+      timeout: 10s
+      start_period: 15s
+      retries: 3
+
+  # Phase 21 (§25): self-hosted meta-search backend used as the Search MCP
+  # server's no-API-key fallback tier (`LocalSearchProvider`). Optional -
+  # `jarvis` still starts and searches via the cloud tier (or degrades to
+  # a typed error on search calls) if this service is removed/stopped;
+  # nothing else in the compose file depends on it.
+  searxng:
+    image: searxng/searxng:latest
+    container_name: jarvis-searxng
+    restart: unless-stopped
+    environment:
+      - SEARXNG_BASE_URL=http://searxng:8888/
+    volumes:
+      - searxng-data:/etc/searxng
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8888/healthz"]
+      interval: 30s
+      timeout: 10s
+      start_period: 15s
+      retries: 3
+
+volumes:
+  jarvis-data:
+    # Named volume, not a bind mount, so `~/.jarvis`'s existing
+    # corruption-safe snapshot/backup files (§20, §22.11) live in a
+    # Docker-managed location by default - a bind mount to a real host
+    # path remains a one-line override for anyone who wants direct access.
+    driver: local
+  searxng-data:
+    # SearXNG's own settings.yml lives here so it survives container recreation.
+    driver: local
